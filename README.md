@@ -20,11 +20,7 @@ Opening `index.html` directly may prevent some browser features from working; us
 
 ## Publish with GitHub Pages
 
-The GitHub Actions workflow in `.github/workflows/deploy.yml` deploys the site whenever changes are pushed to `main`. After the first workflow run succeeds, the public site URL is:
-
-<https://adamzahraoui.github.io/studyhub/>
-
-If GitHub Pages has not been enabled for the repository yet, open the repository's **Settings → Pages**, choose **GitHub Actions** as the build and deployment source, and rerun the workflow.
+GitHub Pages is enabled for this repository. The GitHub Actions workflow in `.github/workflows/deploy.yml` deploys the site whenever changes are pushed to `main`. After a successful run, use the public URL shown in the workflow run's deployment environment.
 
 ## Project files
 
