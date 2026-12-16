@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Study Microeconomics and Biology with course-linked lessons, interactive diagrams, and practice.">
+<meta name="color-scheme" content="light dark">
+<title>StudyHub — Microeconomics &amp; Biology</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="lessons.js"></script>
+<script defer src="practice.js"></script>
+<script defer src="visuals.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+<a class="brand" href="#dashboard"><span class="brand-mark" aria-hidden="true">S</span><span>StudyHub<small>COURSE COMPANION</small></span></a>
+<nav id="nav" aria-label="StudyHub"></nav>
+<footer class="sidebar-footer">
+<a class="sources-link" href="#sources">Source coverage</a>
+<p class="sidebar-credit">By Adam Zahraoui - AKIRA</p>
+</footer>
+</aside>
+<div class="workspace">
+<header class="topbar">
+<button id="menu" class="icon-button mobile" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar"></button>
+<div class="crumb"><span>StudyHub</span><span aria-hidden="true">/</span><strong id="crumb">Dashboard</strong></div>
+<button id="search" class="search-button" type="button">Search course content <kbd>/</kbd></button>
+<button id="theme" class="icon-button" type="button" aria-label="Toggle dark mode"></button>
+</header>
+<main id="main" tabindex="-1"></main>
+</div>
+</div>
+<dialog id="search-dialog"><form method="dialog"><button class="icon-button" aria-label="Close search">×</button></form><label for="query">Search course content</label><input type="search" id="query" placeholder="Try price ceiling or ribosome" autocomplete="off"><div id="results"></div></dialog>
+</body>
+</html>
