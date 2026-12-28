@@ -29,9 +29,23 @@ GitHub Pages is enabled for this repository. The GitHub Actions workflow in `.gi
 - `lessons.js` — the six Microeconomics and three Biology chapters
 - `practice.js` — practice questions, worked exercises, flashcards, and exam content
 - `visuals.js` — interactive course diagrams
-- `app.js` — navigation, search, rendering, progress, and other application interactions
+- `app.js` — navigation, rendering and interactive study workflows
+- `progress-state.js` — validated local-storage state
+- `study-search.js` — accent-insensitive content index and ranked search
+- `study-practice.js` — exam sampling and answer validation
+- `tests/` — dependency-free Node.js regression tests
 
-Progress, bookmarks, quiz attempts, and theme preference are stored in browser local storage.
+Progress, bookmarks, quiz attempts, and theme preference are stored in browser local storage. Existing valid `studyhub-v1` progress remains compatible. If browser storage is unavailable, the site still works for the current session; progress cannot persist. No student records are uploaded by the application.
+
+## Verify changes
+
+Use Node.js 22 or later; the regression tests need no installed packages:
+
+```sh
+node --test tests/*.test.cjs
+```
+
+For a browser smoke test, serve the site locally, then check the dashboard, lesson completion and bookmarks, QCM answer submission, flashcard reveal, mock exam scoring, progress history, search, and a keyboard-only visit using Tab and Escape. Verify that lesson deep links remain visible below the top bar and that missing routes fall back to the dashboard.
 
 ## Recovery limits
 
