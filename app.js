@@ -29,11 +29,10 @@ const titles=Object.fromEntries(navigation.flatMap(([, ...links])=>links.map(([i
 titles.sources='Source coverage';
 const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 function loadProgress(){
-  const fresh={done:{},bookmarks:{},attempts:{},exams:[],theme:'light',last:null};
-  try{return {...fresh,...JSON.parse(localStorage.getItem('studyhub-v1')||'{}')}}catch{return fresh}
+  try{return StudyProgress.read(localStorage)}catch{return StudyProgress.fresh()}
 }
 const progress=loadProgress();
-function save(){try{localStorage.setItem('studyhub-v1',JSON.stringify(progress))}catch{}}
+function save(){try{StudyProgress.write(localStorage,progress)}catch{}}
 function applyTheme(){
   document.documentElement.dataset.theme=progress.theme;
   byId('theme').innerHTML=icon(progress.theme==='dark'?'sun':'moon');
@@ -67,7 +66,7 @@ function subjectCard(id,description){
 }
 function dashboard(){
   const heroArt='<svg class="hero-art" viewBox="0 0 440 255" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#acc4ff" opacity=".18"/></pattern></defs><rect width="440" height="255" fill="url(#grid)"/><g fill="none" stroke-linecap="round"><path d="M24 207H228M47 223V68" stroke="#b6c9ff" opacity=".45"/><path d="M56 101Q134 161 221 184" stroke="#82a8ff" stroke-width="3"/><path d="M61 190Q155 137 215 91" stroke="#b8d0ff" stroke-width="3"/><path d="M132 207v-59H47" stroke="#b8d0ff" opacity=".6" stroke-dasharray="5 5"/><circle cx="131" cy="149" r="5" fill="#edf3ff"/><g transform="translate(284 132)" stroke="#8bdbbd" stroke-width="2"><ellipse rx="104" ry="62" transform="rotate(-25)"/><ellipse rx="77" ry="91" transform="rotate(-25)" opacity=".52"/><ellipse rx="45" ry="50" transform="rotate(-20)" opacity=".5"/><circle r="23" fill="#4daf9a" fill-opacity=".22"/><circle r="8" fill="#a0edcf"/><circle cx="86" cy="-38" r="5" fill="#b3f0d9"/><circle cx="-68" cy="55" r="4" fill="#a0edcf"/></g></g></svg>';
-  const start=chapters[progress.last]??lessons[0];
+  const start=Object.hasOwn(chapters,progress.last)?chapters[progress.last]:lessons[0];
   return '<section class="hero">'+heroArt+'<div class="hero-content"><span class="eyebrow">Your course companion</span><h1>Microeconomics<br>&amp; Biology</h1><p>Study your course, test what you know, and revisit the topics you find difficult.</p><div class="actions">'+link(routeLesson(start.id),progress.last?'Continue studying':'Start studying')+'</div></div></section>'+
     '<div class="grid">'+subjectCard('econ','Markets, equilibrium, price controls and consumer choice.')+subjectCard('bio','The characteristics of life, cells, membranes and biomolecules.')+'</div>'+
     section('Practice and revision','<div class="grid three">'+[['qcm','quiz','Interactive QCM',questions.length+' course-aligned questions'],['exercises','list','Worked exercises','Hints and step-by-step corrections'],['exams','clock','Mock exams','Mixed practice with an optional timer']].map(([id,glyph,title,desc])=>'<article class="card"><span class="tool-icon">'+icon(glyph)+'</span><h3><a href="#'+id+'">'+title+'</a></h3><p>'+desc+'</p></article>').join('')+'</div>');
@@ -91,7 +90,7 @@ function lessonView(l){
   const chartKind=['supply-demand','equilibrium','price-controls','budget'].includes(l.id)?l.id:'';
   const isBio=['cells','biomolecules'].includes(l.id);
   return '<article class="lesson-body '+l.subject+'">'+tag(subjects[l.subject],l.subject)+heading(l.title,l.intro)+
-    '<div class="row"><button class="btn primary" id="complete">'+(progress.done[l.id]?'Mark as incomplete':'Mark chapter complete')+'</button>'+
+    '<div class="row"><button class="btn primary" id="complete" aria-pressed="'+Boolean(progress.done[l.id])+'">'+(progress.done[l.id]?'Mark as incomplete':'Mark chapter complete')+'</button>'+
     '<button class="btn" id="bookmark" aria-pressed="'+Boolean(progress.bookmarks[l.id])+'">'+(progress.bookmarks[l.id]?'Remove bookmark':'Bookmark chapter')+'</button>'+link('qcm/'+l.id,'Practice QCM')+link('exercises/'+l.id,'Worked exercises')+'</div>'+
     section('In this chapter','<ol class="stack">'+l.units.map((u,i)=>'<li><a href="#lesson/'+l.id+'/'+i+'">'+u.title+'</a></li>').join('')+'</ol>')+
     l.units.map((u,i)=>'<section class="section lesson-unit" id="unit-'+i+'"><h2>'+u.title+'</h2><p>'+u.body+'</p>'+(u.formula?'<p class="formula">'+u.formula+'</p>':'')+'<p class="example"><strong>Worked example.</strong> '+u.example+'</p><p class="ref">'+escapeText(reference(u.ref))+'</p></section>').join('')+
@@ -126,8 +125,8 @@ function answerPanel(q,selected){
   const correct=selected===q.answer;
   return '<div class="feedback '+(correct?'':'error')+'" tabindex="-1"><strong>'+(correct?'Correct':selected==null?'Unanswered':'Incorrect')+'</strong><p><b>Correct answer.</b> '+q.options[q.answer].label+'</p><p>'+q.options[q.answer].why+'</p><ul>'+q.options.filter((_,i)=>i!==q.answer).map(o=>'<li><b>'+o.label+'.</b> '+o.why+'</li>').join('')+'</ul><p><b>Example.</b> '+q.example+'</p><p><a href="#'+routeLesson(q.chapter)+'">Review '+chapters[q.chapter].title+'</a></p></div>';
 }
-function choices(q,selected,disabled){
-  return '<fieldset><legend>'+q.prompt+'</legend>'+q.options.map((o,i)=>'<label class="choice"><input type="radio" name="answer" value="'+i+'" '+(selected===i?'checked ':'')+(disabled?'disabled':'required')+'> <span>'+o.label+'</span></label>').join('')+'</fieldset>';
+function choices(q,selected,disabled,required=true){
+  return '<fieldset><legend>'+q.prompt+'</legend>'+q.options.map((o,i)=>'<label class="choice"><input type="radio" name="answer" value="'+i+'" '+(selected===i?'checked ':'')+(disabled?'disabled':required?'required':'')+'> <span>'+o.label+'</span></label>').join('')+'</fieldset>';
 }
 function quizView(initial){
   return heading('Interactive QCM','Choose a chapter and difficulty. Submit to reveal the explanation for each answer.')+'<div class="controls"><label>Chapter<select id="quiz-chapter">'+optionsChapter(initial)+'</select></label><label>Difficulty<select id="quiz-level"><option value="">All levels</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label><label>Question set<select id="quiz-set"><option value="">All questions</option><option value="incorrect">Unresolved mistakes</option></select></label></div><div id="quiz-card"></div>';
@@ -142,7 +141,8 @@ function mountQuiz(mistakes=false,firstId){
     host.innerHTML='<div class="question"><div class="row split"><strong>Question '+(position+1)+' of '+queue.length+'</strong>'+tag(q.level,chapters[q.chapter].subject)+'</div><form id="answer-form">'+choices(q,selected,selected!==null)+'<div class="actions">'+(selected===null?'<button class="btn primary">Submit answer</button>':'')+(selected!==null&&selected!==q.answer?'<button type="button" class="btn" id="retry">Retry question</button>':'')+'<button class="btn" type="button" id="previous" '+(position===0?'disabled':'')+'>Previous</button><button class="btn" type="button" id="next" '+(position===queue.length-1?'disabled':'')+'>Next</button></div></form>'+(selected===null?'':answerPanel(q,selected))+'</div>';
     byId('answer-form').onsubmit=e=>{
       e.preventDefault();
-      selected=Number(new FormData(e.currentTarget).get('answer'));
+      selected=StudyPractice.answerFrom(new FormData(e.currentTarget).get('answer'),q);
+      if(selected===null)return;
       record(q,selected);
       current();
       host.querySelector('.feedback').focus();
@@ -170,6 +170,8 @@ function mountFlashcards(){
   let index=0,show=false;
   function render(focus){
     const pool=Object.entries(banks).filter(([id])=>!filter.value||id===filter.value).flatMap(([id,rows])=>rows.map(row=>[id,...row]));
+    if(!pool.length){host.innerHTML='<p class="note">No flashcards match this chapter.</p>';return}
+    index=Math.min(index,pool.length-1);
     const [id,term,meaning,example]=pool[index];
     host.innerHTML='<article class="question"><div class="row split">'+tag(chapters[id].title,chapters[id].subject)+'<span class="muted">'+(index+1)+' / '+pool.length+'</span></div><h2 class="section">'+term+'</h2>'+(show?'<div class="feedback"><p>'+meaning+'</p><p><b>Example.</b> '+example+'</p></div>':'')+'<div class="actions"><button class="btn primary" id="flip" aria-expanded="'+show+'">'+(show?'Hide answer':'Reveal answer')+'</button><button class="btn" id="flash-prev">Previous</button><button class="btn" id="flash-next">Next</button>'+link(routeLesson(id),'Read lesson')+'</div></article>';
     byId('flip').onclick=()=>{show=!show;render('flip')};
@@ -188,20 +190,16 @@ function mountExam(){
   byId('exam-start').onsubmit=e=>{
     e.preventDefault();
     const data=new FormData(e.currentTarget),subject=data.get('subject'),minutes=Number(data.get('minutes'));
-    const subjectLessons=lessons.filter(l=>subject==='all'||l.subject===subject);
-    const selectedQuestions=subjectLessons.flatMap(l=>{
-      const items=questions.filter(q=>q.chapter===l.id);
-      const varied=level=>{const pool=items.filter(q=>q.level===level);return pool[Math.floor(Math.random()*pool.length)]};
-      return [varied('Medium'),varied('Hard')];
-    });
+    const selectedQuestions=StudyPractice.selectExam(lessons,questions,subject);
     const answers={},host=byId('exam-host');
+    if(!selectedQuestions.length){host.insertAdjacentHTML('beforeend','<p class="note">No exam questions are available for this subject.</p>');return}
     const deadline=Date.now()+minutes*60000;
     let index=0,finished=false;
     function finish(){
       if(finished)return;
       finished=true;
       clearInterval(examInterval);
-      const score=selectedQuestions.filter((q,i)=>answers[i]===q.answer).length;
+      const score=StudyPractice.score(selectedQuestions,answers);
       selectedQuestions.forEach((q,i)=>{if(answers[i]!=null)record(q,answers[i])});
       progress.exams.push({subject,score,total:selectedQuestions.length,at:Date.now()});save();
       host.innerHTML='<div class="note" tabindex="-1"><strong>Score '+score+' / '+selectedQuestions.length+'</strong><p>'+Object.keys(answers).length+' answered. Read the corrections below.</p></div><div class="actions"><button id="again" class="btn primary">Start another exam</button></div>'+section('Corrections','<div class="stack">'+selectedQuestions.map((q,i)=>'<article class="question"><h3>'+q.prompt+'</h3>'+(answers[i]!=null?'<p>Your answer: '+q.options[answers[i]].label+'</p>':'')+answerPanel(q,answers[i]??null)+'</article>').join('')+'</div>');
@@ -216,8 +214,8 @@ function mountExam(){
     }
     function render(){
       const q=selectedQuestions[index];
-      host.innerHTML='<article class="question"><div class="row split"><strong>Question '+(index+1)+' of '+selectedQuestions.length+'</strong><span id="remaining" role="timer">'+(minutes?'':'Untimed')+'</span></div><form id="exam-question">'+choices(q,answers[index],false).replaceAll('required','')+'</form><p class="muted">'+Object.keys(answers).length+' answered</p><div class="actions"><button class="btn" id="exam-prev" '+(index===0?'disabled':'')+'>Previous</button><button class="btn" id="exam-next" '+(index===selectedQuestions.length-1?'disabled':'')+'>Next</button><button class="btn primary" id="exam-finish">Submit exam</button></div></article>';
-      byId('exam-question').onchange=e=>{answers[index]=Number(e.target.value);host.querySelector('.muted').textContent=Object.keys(answers).length+' answered'};
+      host.innerHTML='<article class="question"><div class="row split"><strong>Question '+(index+1)+' of '+selectedQuestions.length+'</strong><span id="remaining" role="timer">'+(minutes?'':'Untimed')+'</span></div><form id="exam-question">'+choices(q,answers[index],false,false)+'</form><p class="muted">'+Object.keys(answers).length+' answered</p><div class="actions"><button class="btn" id="exam-prev" '+(index===0?'disabled':'')+'>Previous</button><button class="btn" id="exam-next" '+(index===selectedQuestions.length-1?'disabled':'')+'>Next</button><button class="btn primary" id="exam-finish">Submit exam</button></div></article>';
+      byId('exam-question').onchange=e=>{const value=StudyPractice.answerFrom(e.target.value,q);if(value===null)return;answers[index]=value;host.querySelector('.muted').textContent=Object.keys(answers).length+' answered'};
       byId('exam-question').onsubmit=e=>e.preventDefault();
       byId('exam-prev').onclick=()=>{index--;render()};
       byId('exam-next').onclick=()=>{index++;render()};
@@ -259,7 +257,7 @@ function progressView(){
     '<div class="grid three">'+[[completed+' / '+lessons.length,'Chapters complete'],[outcomes.length+' / '+questions.length,'Questions attempted'],[outcomes.filter(q=>progress.attempts[q.id].last===q.answer).length,'Questions last answered correctly']].map(([n,label])=>'<article class="card"><div class="stat">'+n+'</div><p>'+label+'</p></article>').join('')+'</div>'+
     section('Chapter progress','<div class="grid">'+Object.entries(subjects).map(([id,name])=>{const rows=lessons.filter(l=>l.subject===id);const value=rows.filter(l=>progress.done[l.id]).length;return '<article class="card"><h3>'+name+'</h3><p>'+value+' of '+rows.length+' complete</p><progress value="'+value+'" max="'+rows.length+'" aria-label="'+name+' chapter progress"></progress></article>'}).join('')+'</div>')+
     section('Bookmarks',bookmarks.length?list(bookmarks):'<p class="note">Bookmark a chapter to keep it here.</p>')+
-    section('Mock exam history',progress.exams.length?table([['Subject','Date','Score'],...progress.exams.toReversed().map(e=>[subjects[e.subject]??'Both subjects',new Date(e.at).toLocaleDateString(),e.score+' / '+e.total])]):'<p class="note">Completed mock exams will appear here.</p>');
+    section('Mock exam history',progress.exams.length?table([['Subject','Date','Score'],...[...progress.exams].reverse().map(e=>[subjects[e.subject]??'Both subjects',new Date(e.at).toLocaleDateString(),e.score+' / '+e.total])]):'<p class="note">Completed mock exams will appear here.</p>');
 }
 function sourcesView(){
   const checklist=sources.map(([file,count,kind,topics],i)=>[file,kind+' 1–'+count,topics,lessons.filter(l=>l.units.some(u=>u.ref.split('; ').some(ref=>ref.startsWith((i+1)+':')))).map(l=>l.title).join(', ')]);
@@ -273,24 +271,25 @@ const searchData=lessons.flatMap(l=>[
  ...l.units.map((u,i)=>({target:routeLesson(l.id)+'/'+i,title:u.title,detail:l.title,text:u.body+' '+u.example+' '+(u.formula??'')})),
  ...banks[l.id].map(([term,meaning])=>({target:routeLesson(l.id),title:term,detail:l.title,text:meaning}))
 ]).concat(exercises.map(([id,title,,,prompt])=>({target:'exercises/'+id,title,detail:'Worked exercise',text:prompt})),Object.entries(titles).map(([id,title])=>({target:id,title,detail:'Page',text:''})));
+const searchIndex=StudySearch.index(searchData);
 function runSearch(){
-  const terms=query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const rank=r=>terms.reduce((total,t)=>total+(r.title.toLowerCase().includes(t)?3:0),0);
-  const rows=searchData.filter(r=>{const content=(r.title+' '+r.detail+' '+r.text).toLowerCase();return terms.every(t=>content.includes(t))}).sort((a,b)=>rank(b)-rank(a)).slice(0,24);
-  byId('results').innerHTML=terms.length?(rows.map(r=>'<a href="#'+r.target+'">'+escapeText(r.title)+'<small>'+escapeText(r.detail)+'</small></a>').join('')||'<p>No matches.</p>'):'<p class="muted">Search chapters, lesson topics, glossary terms and exercises.</p>';
+  const input=query.value.trim();
+  const rows=StudySearch.find(searchIndex,input);
+  byId('results').innerHTML=input?(rows.map(r=>'<a href="#'+r.target+'">'+escapeText(r.title)+'<small>'+escapeText(r.detail)+'</small></a>').join('')||'<p>No matches.</p>'):'<p class="muted">Search chapters, lesson topics, glossary terms and exercises.</p>';
+  byId('search-status').textContent=input?rows.length+' results shown':'';
 }
 query.oninput=runSearch;
-byId('results').onclick=e=>{if(e.target.closest('a'))dialog.close()};
+byId('results').onclick=e=>{const target=e.target.closest('a');if(!target)return;dialog.close();if(target.hash===location.hash){e.preventDefault();render();main.focus({preventScroll:true})}};
 byId('search').onclick=()=>{if(!dialog.open)dialog.showModal();runSearch();query.focus()};
 document.addEventListener('keydown',e=>{
-  if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)&&!dialog.open){e.preventDefault();byId('search').click()}
+  if(e.key==='/'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.isComposing&&!e.target.isContentEditable&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)&&!dialog.open){e.preventDefault();byId('search').click()}
 });
 function render(){
   clearInterval(examInterval);
   const [page='dashboard',arg='',part='']=location.hash.slice(1).split('/');
-  const l=chapters[arg];
-  let active=page||'dashboard',label=titles[active]??'Dashboard';
-  if(active==='lesson'&&l){active=l.subject;label=l.title}
+  const l=Object.hasOwn(chapters,arg)?chapters[arg]:null;
+  let active=Object.hasOwn(titles,page)?page:'dashboard',label=titles[active];
+  if(page==='lesson'&&l){active=l.subject;label=l.title}
   byId('nav').innerHTML=navigation.map(([group,...links])=>'<div class="nav-caption">'+group+'</div>'+links.map(([id,title,glyph])=>'<a class="nav-link" '+(active===id?'aria-current="page" ':'')+'href="#'+id+'">'+icon(glyph)+escapeText(title)+'</a>').join('')).join('');
   byId('crumb').textContent=label;
   document.title=(label==='Dashboard'?'StudyHub — Microeconomics & Biology':label+' | StudyHub');
@@ -300,7 +299,7 @@ function render(){
   if(page==='lesson'&&l){
     progress.last=l.id;save();
     main.innerHTML=lessonView(l);
-    byId('complete').onclick=e=>{progress.done[l.id]=!progress.done[l.id];e.currentTarget.textContent=progress.done[l.id]?'Mark as incomplete':'Mark chapter complete';save()};
+    byId('complete').onclick=e=>{progress.done[l.id]=!progress.done[l.id];e.currentTarget.textContent=progress.done[l.id]?'Mark as incomplete':'Mark chapter complete';e.currentTarget.setAttribute('aria-pressed',String(progress.done[l.id]));save()};
     byId('bookmark').onclick=e=>{progress.bookmarks[l.id]=!progress.bookmarks[l.id];e.currentTarget.textContent=progress.bookmarks[l.id]?'Remove bookmark':'Bookmark chapter';e.currentTarget.setAttribute('aria-pressed',String(progress.bookmarks[l.id]));save()};
     mountEcon(l.id);
     mountBiology(l.id==='biomolecules'?'Biomolecules':'Bacterium');
@@ -323,6 +322,7 @@ function render(){
     default:main.innerHTML=dashboard();
   }
 }
-document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus()};
+document.querySelector('.skip').onclick=e=>{e.preventDefault();main.focus();main.scrollIntoView({block:'start'})};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&byId('sidebar').classList.contains('open')){byId('sidebar').classList.remove('open');byId('menu').setAttribute('aria-expanded','false');byId('menu').focus()}});
 window.addEventListener('hashchange',()=>{render();main.focus({preventScroll:true})});
 render();

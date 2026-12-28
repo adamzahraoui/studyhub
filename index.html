@@ -10,6 +10,9 @@
 <script defer src="lessons.js"></script>
 <script defer src="practice.js"></script>
 <script defer src="visuals.js"></script>
+<script defer src="progress-state.js"></script>
+<script defer src="study-search.js"></script>
+<script defer src="study-practice.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -30,9 +33,9 @@
 <button id="search" class="search-button" type="button">Search course content <kbd>/</kbd></button>
 <button id="theme" class="icon-button" type="button" aria-label="Toggle dark mode"></button>
 </header>
-<main id="main" tabindex="-1"></main>
+<main id="main" tabindex="-1"><noscript><p>StudyHub needs JavaScript for lessons, quizzes and progress. Enable JavaScript and reload this page.</p></noscript></main>
 </div>
 </div>
-<dialog id="search-dialog"><form method="dialog"><button class="icon-button" aria-label="Close search">×</button></form><label for="query">Search course content</label><input type="search" id="query" placeholder="Try price ceiling or ribosome" autocomplete="off"><div id="results"></div></dialog>
+<dialog id="search-dialog" aria-labelledby="search-heading"><form method="dialog"><button class="icon-button" aria-label="Close search">×</button></form><label id="search-heading" for="query">Search course content</label><input type="search" id="query" placeholder="Try price ceiling or ribosome" autocomplete="off"><p id="search-status" class="sr-only" role="status"></p><div id="results"></div></dialog>
 </body>
 </html>
